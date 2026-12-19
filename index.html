@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Bibelleseplan</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bibel"><meta name="theme-color" content="#8a5a2b"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📖%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf8f4;--fg:#222;--mut:#777;--card:#fff;--line:#e5e0d6;--acc:#8a5a2b;--ok:#3d8b5a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a18;--fg:#eee;--mut:#9a948a;--card:#262421;--line:#3a3733;--acc:#d9a066;--ok:#5fc183;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+header{padding:16px 16px 8px}h1{font-size:20px;margin:0 0 4px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--ok);width:0}
+.mut{color:var(--mut);font-size:13px}
+.tools{display:flex;gap:8px;padding:0 16px 8px}.tools button{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 10px}
+.day{margin:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.day.today{border-color:var(--acc);border-width:2px}.day.done .rd{text-decoration:line-through;color:var(--mut)}
+.row{display:flex;gap:12px;align-items:center}
+.row input{width:26px;height:26px;accent-color:var(--ok);flex:none}
+.rd{font-weight:600}.q{margin-top:8px}
+.qb{background:none;color:var(--acc);border-color:var(--acc);font-size:14px}
+ol{margin:8px 0 0;padding-left:20px}li{margin:6px 0}
+#sw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start}.pn{flex:none;width:100%;scroll-snap-align:start;box-sizing:border-box}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:8px 12px}.c{text-align:center;font-size:12px;padding:10px 0;border-radius:8px}
+button.c.ok{background:var(--ok);color:#fff;border-color:var(--ok)}button.c.miss{border-color:#c66}button.c.tod{border:2px solid var(--acc)}
+.opt{display:block;width:100%;text-align:left;margin:4px 0}.opt.sel{border-color:var(--acc);border-width:2px}.opt.good{background:var(--ok);color:#fff}.opt.bad{background:#b44;color:#fff}
+
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st button{display:block;width:100%;margin:6px 0}
+</style></head><body>
+<header><div class="hd"><h1>Bibelleseplan</h1><button id="gear">⚙ Einstellungen</button></div>
+<div class="bar"><i id="p"></i></div><div class="mut" id="pt"></div></header>
+<div id="set" class="day st" hidden>
+<button id="lp">Plan laden (plan.json)</button><button id="rp">Plan entfernen</button>
+<button id="ex">Fortschritt sichern</button><button id="im">Fortschritt laden</button>
+<div class="mut">Der Plan und dein Fortschritt bleiben nur auf diesem Gerät.</div>
+<input id="fp" type="file" accept=".json,application/json" hidden><input id="fi" type="file" accept=".json,application/json" hidden></div>
+<div class="tools"><button id="jt">Zu heute springen</button><button id="hide">Erledigte ausblenden</button></div>
+<div class="mut" style="padding:0 16px 4px">Nach links wischen: Kalender →</div>
+<div id="sw"><div id="list" class="pn"></div><div id="cal" class="pn"></div></div>
+<script>
+const S=new Date(2026,10,22),K="bibel130",KP="bibel130plan",$=id=>document.getElementById(id);
+let done={},plan=null,hide=false;
+try{done=JSON.parse(localStorage.getItem(K)||"{}").d||{}}catch(e){}
+try{const p=JSON.parse(localStorage.getItem(KP)||"null");if(Array.isArray(p)&&p.length===130)plan=p}catch(e){}
+const chap=r=>r.split(/[;·]/).reduce((n,x)=>{const m=x.trim().match(/(\d+)[–-](\d+)$/);return n+(m?m[2]-m[1]+1:1)},0);
+const fmt=i=>{const d=new Date(S);d.setDate(d.getDate()+i);return String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+"."};
+const ti=Math.floor((new Date(new Date().toDateString())-S)/864e5);
+function save(){try{localStorage.setItem(K,JSON.stringify({d:done}))}catch(e){}}
+function prog(){const ks=Object.keys(done).filter(k=>done[k]);
+ if(plan){const c=ks.reduce((a,k)=>a+chap(plan[k]),0),T=plan.reduce((a,r)=>a+chap(r),0);
+  $("p").style.width=c/T*100+"%";$("pt").textContent=(c/T*100).toFixed(1).replace(".",",")+" % der Bibel gelesen ("+c+" von "+T+" Kapiteln) · "+ks.length+" von 130 Tagen"}
+ else{$("p").style.width=ks.length/130*100+"%";$("pt").textContent=ks.length+" von 130 Tagen"}cal()}
+function cal(){const C=$("cal"),g=document.createElement("div");g.className="g";
+ "MoDiMiDoFrSaSo".match(/../g).forEach(x=>{const h=document.createElement("div");h.className="mut c";h.textContent=x;g.append(h)});
+ for(let k=0;k<6;k++)g.append(document.createElement("div"));
+ for(let i=0;i<130;i++){const d=new Date(S);d.setDate(d.getDate()+i);const b=document.createElement("button");b.className="c"+(done[i]?" ok":i<ti?" miss":"")+(i===ti?" tod":"");b.textContent=d.getDate()+"."+(d.getMonth()+1)+".";
+  b.onclick=()=>{if(hide)$("hide").click();$("sw").scrollTo({left:0,behavior:"smooth"});setTimeout(()=>$("d"+i).scrollIntoView({block:"center"}),300)};g.append(b)}
+ const l=document.createElement("div");l.className="mut";l.style.padding="4px 16px";l.textContent="Grün = gelesen · Roter Rand = verpasst · Dicker Rand = heute. Tippe auf einen Tag.";C.innerHTML="";C.append(g,l)}
+function render(){const L=$("list");L.innerHTML="";
+ for(let i=0;i<130;i++){if(hide&&done[i])continue;
+  const d=document.createElement("div");d.className="day"+(i===ti?" today":"")+(done[i]?" done":"");d.id="d"+i;
+  const row=document.createElement("label");row.className="row";
+  const c=document.createElement("input");c.type="checkbox";c.checked=!!done[i];
+  c.onchange=()=>{done[i]=c.checked;save();prog();hide?render():d.classList.toggle("done",c.checked)};
+  const t=document.createElement("div"),a=document.createElement("div"),b=document.createElement("div");
+  a.className="mut";a.textContent=fmt(i)+(i===ti?" · heute":"");b.className="rd";b.textContent="Tag "+(i+1)+(plan?" · "+plan[i]:"");
+  t.append(a,b);row.append(c,t);d.append(row);L.append(d)}prog()}
+function pick(id,fn){$(id).onchange=async e=>{try{fn(JSON.parse(await e.target.files[0].text()))}catch(x){alert("Datei konnte nicht gelesen werden.")}e.target.value=""}}
+$("gear").onclick=()=>{$("set").hidden=!$("set").hidden};
+$("lp").onclick=()=>$("fp").click();
+pick("fp",p=>{if(!Array.isArray(p)||p.length!==130)throw 0;plan=p.map(String);try{localStorage.setItem(KP,JSON.stringify(plan))}catch(e){}render()});
+$("rp").onclick=()=>{plan=null;try{localStorage.removeItem(KP)}catch(e){}render()};
+$("ex").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({d:done})],{type:"application/json"}));a.download="bibel-fortschritt.json";a.click()};
+$("im").onclick=()=>$("fi").click();
+pick("fi",o=>{done=o.d||{};save();render()});
+$("jt").onclick=()=>{const e=$("d"+Math.min(Math.max(ti,0),129))||$("list");e.scrollIntoView({block:"center"})};
+$("hide").onclick=e=>{hide=!hide;e.target.textContent=hide?"Alle anzeigen":"Erledigte ausblenden";render()};
+render();
+</script></body></html>
